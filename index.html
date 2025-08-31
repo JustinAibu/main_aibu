@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JGA compounding Calculator</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f4f8;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .calculator {
+    display: none; /* hidden until password entered */
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    padding: 30px 40px;
+    max-width: 700px;
+    width: 100%;
+  }
+
+  h2 {
+    text-align: center;
+    color: #1e3a8a;
+    margin-bottom: 25px;
+  }
+
+  label {
+    display: block;
+    margin-bottom: 12px;
+    font-weight: 500;
+    color: #333;
+  }
+
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    margin-top: 5px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 1rem;
+    transition: all 0.2s;
+  }
+
+  input:focus {
+    border-color: #1e3a8a;
+    outline: none;
+    box-shadow: 0 0 5px rgba(30,58,138,0.3);
+  }
+
+  button {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin-top: 20px;
+    background: #1e3a8a;
+    color: white;
+    font-size: 1rem;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+
+  button:hover {
+    background: #3b82f6;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 25px;
+    border-collapse: collapse;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  th, td {
+    padding: 12px;
+    text-align: center;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  th {
+    background: #1e3a8a;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  tr:nth-child(even) {
+    background: #f8fafc;
+  }
+
+  tr:hover {
+    background: #e0f2fe;
+  }
+
+  p {
+    margin-top: 15px;
+    font-weight: 600;
+    color: #1e3a8a;
+  }
+
+  /* Password overlay */
+  .overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    z-index: 9999;
+    color: white;
+  }
+
+  .overlay input {
+    max-width: 250px;
+    margin-bottom: 15px;
+  }
+</style>
+</head>
+<body oncontextmenu="return false">
+<!-- Password overlay -->
+<div class="overlay" id="overlay">
+  <h2>🔒 Enter Password</h2>
+  <input type="password" id="passwordInput" placeholder="Enter password">
+  <button onclick="checkPassword()">Unlock</button>
+  <p id="error" style="color:red;display:none;">Wrong password!</p>
+</div>
+
+<!-- Calculator -->
+<div class="calculator" id="calculator">
+  <h2>JGA Calculator</h2>
+  <label>Account Balance (USDT):
+    <input type="number" id="balance" step="0.01">
+  </label>
+  <label>Odds:
+    <input type="number" id="odds" step="0.01">
+  </label>
+  <label>Rounds (max 15):
+    <input type="number" id="rounds" min="1" max="15">
+  </label>
+  <button onclick="calculate()">Calculate</button>
+
+  <div id="result"></div>
+</div>
+
+<script>
+const PASSWORD = "123";
+
+// ✅ Password check every visit
+function checkPassword() {
+  const input = document.getElementById("passwordInput").value;
+  if (input === PASSWORD) {
+    document.getElementById("overlay").style.display = "none";
+    document.getElementById("calculator").style.display = "block";
+    loadSavedInputs(); // restore saved values
+  } else {
+    document.getElementById("error").style.display = "block";
+  }
+}
+
+// ✅ Auto-save inputs when changed
+document.querySelectorAll("#balance,#odds,#rounds").forEach(el => {
+  el.addEventListener("input", () => {
+    localStorage.setItem(el.id, el.value);
+  });
+});
+
+// ✅ Load saved inputs (only after password unlock)
+function loadSavedInputs() {
+  let balance = localStorage.getItem("balance") || "2";
+  let odds = localStorage.getItem("odds") || "2.18";
+  let rounds = localStorage.getItem("rounds") || "10";
+
+  document.getElementById("balance").value = balance;
+  document.getElementById("odds").value = odds;
+  document.getElementById("rounds").value = rounds;
+}
+
+function calculate() {
+    let balance = parseFloat(document.getElementById('balance').value);
+    let odds = parseFloat(document.getElementById('odds').value);
+    let rounds = parseInt(document.getElementById('rounds').value);
+
+    if (rounds > 15) rounds = 15;
+    if (rounds < 1) rounds = 1;
+
+    let netProfit = 0.001;
+    let increment = 0.001;
+    let totalStake = 0;
+
+    while (true) {
+        let stakes = [];
+        let cumulative = 0;
+        for (let i = 0; i < rounds; i++) {
+            let stake = (cumulative + netProfit) / (odds - 1);
+            stakes.push(stake);
+            cumulative += stake;
+        }
+        totalStake = stakes.reduce((a,b)=>a+b,0);
+
+        if (totalStake > balance) {
+            netProfit -= increment;
+            break;
+        }
+        netProfit += increment;
+    }
+
+    let stakes = [];
+    let cumulative = 0;
+    for (let i = 0; i < rounds; i++) {
+        let stake = (cumulative + netProfit) / (odds - 1);
+        if (stakes.reduce((a,b)=>a+b,0) + stake > balance) {
+            stake = balance - stakes.reduce((a,b)=>a+b,0);
+        }
+        stakes.push(stake);
+        cumulative += stake;
+    }
+
+    let html = `<table>
+        <tr>
+          <th>Round</th>
+          <th>Stake (USDT)</th>
+          <th>Total Lost if Lose</th>
+          <th>Return if Win</th>
+          <th>Net Profit if Win</th>
+        </tr>`;
+
+    let cumulativeLost = 0;
+    stakes.forEach((stake,index)=>{
+        let round = index + 1;
+        let returnWin = stake * odds;
+        let net = returnWin - cumulativeLost - stake;
+        html += `<tr>
+          <td>${round}</td>
+          <td>${stake.toFixed(3)}</td>
+          <td>${cumulativeLost.toFixed(3)}</td>
+          <td>${returnWin.toFixed(3)}</td>
+          <td>${net.toFixed(3)}</td>
+        </tr>`;
+        cumulativeLost += stake;
+    });
+
+    html += `</table>
+      <p>Total stake: ${stakes.reduce((a,b)=>a+b,0).toFixed(3)} USDT (Balance: ${balance} USDT )</p>
+      <p>Net profit per round: ${netProfit.toFixed(3)} USDT</p>`;
+
+    document.getElementById('result').innerHTML = html;
+}
+
+// ⚠️ Screenshot deterrent
+document.addEventListener("keydown", function(e) {
+  if (e.key === "PrintScreen") {
+    alert("Screenshots are disabled!");
+    navigator.clipboard.writeText("Screenshots disabled!");
+  }
+});
+</script>
+</body>
+  </html>
